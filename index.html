@@ -2253,7 +2253,7 @@
 .study-video-list .sim-card-link-info{min-width:0;}
 
 
-    .key-vocab-card {gap:10px;padding:18px 22px;margin-bottom:16px;}
+    .key-vocab-card {gap:10px;padding:16px;margin:0;min-width:0;}
     .key-vocab-card[hidden] {display:none;}
     .key-vocab-card h2 {font:700 1.03rem/1.3 var(--font-heading,system-ui,sans-serif);margin:0;color:var(--text-primary);}
     .key-vocab-hint {font-size:.88rem;color:var(--text-secondary);}
@@ -2264,6 +2264,12 @@
     .key-vocab-definition {min-height:56px;padding:10px 12px;border-radius:8px;border-inline-start:3px solid var(--color-primary);background:var(--bg-tertiary);color:var(--text-primary);font-size:.94rem;line-height:1.45;overflow-wrap:anywhere;}
     .key-vocab-definition strong {display:block;margin-bottom:2px;}
     @media (max-width:600px) {.key-vocab-card {padding:14px;} .key-vocab-term {padding:7px 10px;}}
+
+.inline-vocab-term {display:inline;appearance:none;font:inherit;font-weight:700;line-height:inherit;padding:0 .12em;border:0;border-radius:.18em;color:var(--text-primary);background:var(--bg-tertiary);text-decoration:underline dotted var(--color-primary);text-underline-offset:.18em;cursor:help;white-space:normal;}
+.inline-vocab-term:hover,.inline-vocab-term:focus-visible {background:var(--unit-material-bg);outline:2px solid var(--color-primary);outline-offset:1px;}
+.inline-vocab-tip {position:fixed;z-index:2500;box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 20px));padding:10px 13px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-secondary);box-shadow:var(--shadow-lg);color:var(--text-primary);font:500 .92rem/1.45 system-ui,sans-serif;overflow-wrap:anywhere;}
+.inline-vocab-tip[hidden] {display:none;}
+.inline-vocab-tip strong {display:block;margin-bottom:2px;}
 </style>
 </head>
 <body class="light-mode">
@@ -2499,15 +2505,6 @@
               </div>
             </div>
 
-            <section class="study-content-card key-vocab-card" id="related-definitions-card" aria-labelledby="key-vocab-heading">
-              <h2 id="key-vocab-heading">Key Vocabulary</h2>
-              <div class="key-vocab-hint" id="key-vocab-hint">Hover over, tap, or tab to a word to see its meaning.</div>
-              <div id="study-active-vocabulary" class="key-vocab-list" aria-label="Vocabulary words"></div>
-              <div id="study-vocab-definition" class="key-vocab-definition" role="status" aria-atomic="true">
-                Choose a term to see its definition here.
-              </div>
-            </section>
-
             <div class="study-content-card" id="study-active-explanation">
               <!-- Explanation body content rendered here -->
             </div>
@@ -2558,6 +2555,15 @@
                 <i class="fa-solid fa-bookmark"></i> Mark as Studied
               </button>
             </div>
+
+            <section class="study-content-card key-vocab-card" id="related-definitions-card" aria-labelledby="key-vocab-heading">
+              <h2 id="key-vocab-heading">Key Vocabulary</h2>
+              <div class="key-vocab-hint" id="key-vocab-hint">Hover over or tap a term here or in the explanation.</div>
+              <div id="study-active-vocabulary" class="key-vocab-list" aria-label="Vocabulary words"></div>
+              <div id="study-vocab-definition" class="key-vocab-definition" role="status" aria-atomic="true">
+                Choose a term to see its definition here.
+              </div>
+            </section>
 
 
           </div>
@@ -5154,6 +5160,8 @@ window.loadConcept = function(uIdx, cIdx) {
     });
   }
 
+  annotateLessonVocabulary(document.getElementById('study-active-explanation'), conceptKey);
+
   // Inject simulations dynamically if mapping exists
   const simsCard = document.getElementById('study-active-simulations-card');
   const simsList = document.getElementById('study-active-simulations-list');
@@ -6753,6 +6761,139 @@ function buildVocabularyGlossary(conceptKey) {
     buttons.forEach(item => item.setAttribute('aria-pressed', 'false'));
     show(-1);
   };
+}
+
+
+const VOCABULARY_ALIASES = {"0_3":{"State of matter":["states of matter","physical states"]},"0_10":{"Change of state":["state changes","phase changes"],"Reversible":["reversibility","reverse"]},"0_12":{"Dalton’s model":["Dalton's Atomic Model","Dalton's model","Dalton’s Atomic Model"],"Atomic rearrangement":["rearrange"]},"0_13":{"Chemical bond":["chemically bonded","chemical bonds","bonds"]},"0_14":{"Element symbol":["symbols","symbol"]},"1_0":{"Resource":["resources"]},"1_2":{"Behavioural adaptation":["Behavioral Adaptation","behavioral adaptations","behavioural adaptations"]},"1_3":{"Classification":["classifying","classified"],"Observable trait":["observable characteristics","physical characteristics","observable traits"]},"1_6":{"Selectively permeable membrane":["semipermeable membrane","semi-permeable membrane"]},"2_6":{"Tectonic plate":["tectonic plates","rigid plates"],"Convergent boundary":["convergent boundaries"],"Divergent boundary":["divergent boundaries"],"Transform boundary":["transform boundaries"]},"2_7":{"Gravity":["universal gravitation","gravitational pull"],"Axis of rotation":["Earth's axis","Earth’s axis"],"Moon phase":["lunar cycle","phases of the Moon"]},"3_0":{"Helical motion":["helical"]},"3_1":{"Inclined plane":["inclined planes","ramp"]},"3_3":{"Energy transformation":["energy transformations","transforms"],"Thermal energy":["thermal","heat"],"Radiant energy":["radiant","light energy"],"Motion energy":["mechanical energy","motion"]},"3_4":{"Fixed connection":["fixed links","fixed link"],"Movable connection":["mobile links","movable links","mobile link"]},"3_5":{"Driver and driven part":["driver","driven"],"Friction wheels":["Friction Gears"]},"3_6":{"Reversible mechanism":["reversible","vice versa"]},"3_7":{"Processing":["processed"],"Technical object":["technical objects","products"]}};
+let inlineVocabularyState = null;
+
+function getInlineVocabularyTip() {
+  if (inlineVocabularyState) return inlineVocabularyState;
+  const tip = document.createElement('div');
+  tip.id = 'inline-vocabulary-tooltip';
+  tip.className = 'inline-vocab-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  document.body.append(tip);
+  let active = null, pinned = false, leaveTimer = null;
+  function hide() {
+    clearTimeout(leaveTimer);
+    if (active) active.removeAttribute('aria-describedby');
+    active = null;
+    pinned = false;
+    tip.hidden = true;
+  }
+  function place() {
+    if (!active || !active.isConnected) return hide();
+    const rect = active.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    if (rect.bottom < 0 || rect.top > vh) return hide();
+    const left = Math.max(10, Math.min(rect.left, vw - tip.offsetWidth - 10));
+    const below = rect.bottom + 6;
+    const top = below + tip.offsetHeight + 10 <= vh ? below : Math.max(8, rect.top - tip.offsetHeight - 6);
+    Object.assign(tip.style, {left: left+'px', top: top+'px'});
+  }
+  function show(button, term, definition, lock = false) {
+    clearTimeout(leaveTimer);
+    if (active && active !== button) active.removeAttribute('aria-describedby');
+    active = button;
+    pinned = lock;
+    const name = document.createElement('strong');
+    name.textContent = term;
+    tip.replaceChildren(name, document.createTextNode(definition));
+    tip.hidden = false;
+    active.setAttribute('aria-describedby', tip.id);
+    place();
+  }
+  function delayHide(button) {
+    clearTimeout(leaveTimer);
+    if (active === button && !pinned) {
+      leaveTimer = setTimeout(() => {
+        if (active === button && !pinned && !button.matches(':focus-visible') && !tip.matches(':hover')) hide();
+      }, 175);
+    }
+  }
+  tip.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
+  tip.addEventListener('pointerleave', () => { if (active) delayHide(active); });
+  document.addEventListener('pointerdown', event => {
+    if (active && !active.contains(event.target) && !tip.contains(event.target)) hide();
+  });
+  document.addEventListener('keydown', event => {
+    if (active && event.key === 'Escape' && !tip.hidden) hide();
+  });
+  document.addEventListener('scroll', () => { if (active) place(); }, true);
+  window.addEventListener('resize', () => { if (active) place(); });
+  return inlineVocabularyState = {
+    hide,
+    bind(button, term, definition) {
+      button.addEventListener('pointerenter', event => {
+        if ((event.pointerType === 'mouse' || event.pointerType === 'pen') && !pinned) show(button, term, definition);
+      });
+      button.addEventListener('pointerleave', () => delayHide(button));
+      button.addEventListener('focus', () => show(button, term, definition));
+      button.addEventListener('blur', () => { if (active === button && !pinned) hide(); });
+      button.addEventListener('click', () => {
+        if (active === button && pinned) hide();
+        else show(button, term, definition, true);
+      });
+    }
+  };
+}
+
+function makeVocabularyMatcher(terms, conceptKey) {
+  const aliases = VOCABULARY_ALIASES[conceptKey] || {};
+  const normalize = word => word.replace(/[’']/g, "'").replace(/\s+/g, ' ').toLowerCase();
+  const entry = new Map();
+  for (const [term, definition] of terms) {
+    const simple = term.replace(/\s*\([^)]+\)/g,'').trim();
+    const forms = [term, simple, ...simple.split(/\s+and\s+/), ...(aliases[term] || [])];
+    for (const form of forms) {
+      if (!form || form.length < 2) continue;
+      entry.set(normalize(form), [term, definition]);
+      if (/[^s]y$/i.test(form) && /[^aeiou]y$/i.test(form)) entry.set(normalize(form.slice(0,-1)+'ies'),[term,definition]);
+      else if (!/s$/i.test(form)) entry.set(normalize(form+'s'),[term,definition]);
+    }
+  }
+  const patterns = Array.from(entry.keys()).sort((a,b)=>b.length-a.length).map(word =>
+    Array.from(word, c => c === "'" ? "['’]" : c === ' ' ? '\\s+' : '\\^$.*+?()[]{}|'.includes(c) ? '\\'+c : c).join('')
+  );
+  return {pattern: patterns.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:'+patterns.join('|')+')(?![\\p{L}\\p{N}])','giu') : null, entry, normalize};
+}
+
+function annotateLessonVocabulary(container, conceptKey) {
+  const tooltip = getInlineVocabularyTip();
+  tooltip.hide();
+  const {pattern, entry, normalize} = makeVocabularyMatcher(KEY_VOCABULARY[conceptKey] || [], conceptKey);
+  if (!pattern || !container) return;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest('p,td,th') && !node.parentElement.closest('figure,svg,.katex,[role=math],button,a,code')) nodes.push(node);
+  }
+  const introduced = new Set();
+  for (const node of nodes) {
+    const original = node.textContent;
+    const out = document.createDocumentFragment();
+    let offset = 0;
+    for (const match of original.matchAll(pattern)) {
+      const [term, definition] = entry.get(normalize(match[0]));
+      if (introduced.has(term)) continue;
+      introduced.add(term);
+      out.append(document.createTextNode(original.slice(offset, match.index)));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'inline-vocab-term';
+      button.textContent = match[0];
+      tooltip.bind(button, term, definition);
+      out.append(button);
+      offset = match.index + match[0].length;
+    }
+    if (offset) {
+      out.append(document.createTextNode(original.slice(offset)));
+      node.replaceWith(out);
+    }
+  }
 }
 
 // ==========================================
