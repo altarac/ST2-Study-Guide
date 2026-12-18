@@ -2274,6 +2274,11 @@
 .study-resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;}
 .study-video-card{margin-top:20px;}
 .study-video-card[hidden]{display:none;}
+.study-inline-video{min-width:0;}
+.study-inline-video-option{margin-top:8px;}
+.study-inline-video-option summary{cursor:pointer;min-height:44px;align-content:center;}
+.study-inline-video-option iframe{display:block;width:100%;aspect-ratio:16 / 9;height:auto;border:0;border-radius:10px;}
+
 .study-video-list .sim-card-link-info{min-width:0;}
 
 
@@ -4887,7 +4892,8 @@ const VIDEO_MAPPING = {
     },
     {
       "title": "Populations vs Species",
-      "id": "vTv1lu5Mzo0"
+      "id": "vTv1lu5Mzo0",
+      "inline": true
     }
   ],
   "1_9": [
@@ -4899,7 +4905,8 @@ const VIDEO_MAPPING = {
   "0_6": [
     {
       "title": "Conservation of Matter",
-      "id": "KQBfWTBRXqo"
+      "id": "KQBfWTBRXqo",
+      "inline": true
     }
   ]
 };
@@ -5436,7 +5443,34 @@ window.loadConcept = function(uIdx, cIdx) {
     desc.textContent = 'Watch on YouTube (opens in a new tab)';
     info.append(title, desc);
     link.append(icon, info);
-    videoList.append(link);
+    if (!clip.inline) {
+      videoList.append(link);
+      return;
+    }
+    const card = document.createElement('div');
+    card.className = 'study-inline-video';
+    const details = document.createElement('details');
+    details.className = 'study-inline-video-option';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Play in this guide';
+    summary.setAttribute('aria-label', 'Play ' + clip.title + ' in this guide');
+    details.append(summary);
+    details.addEventListener('toggle', () => {
+      const playing = details.querySelector('iframe');
+      if (!details.open) {
+        playing?.remove();
+      } else if (!playing) {
+        const player = document.createElement('iframe');
+        player.title = clip.title;
+        player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(clip.id);
+        player.referrerPolicy = 'strict-origin-when-cross-origin';
+        player.allow = 'encrypted-media; picture-in-picture; fullscreen';
+        player.allowFullscreen = true;
+        details.append(player);
+      }
+    });
+    card.append(link, details);
+    videoList.append(card);
   });
 
   // Mark Studied button sync
